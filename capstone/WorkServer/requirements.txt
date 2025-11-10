@@ -1,0 +1,7 @@
+docker
+celery==5.3.6
+redis==5.0.1
+playwright==1.43.0
+motor
+python-dotenv
+psutil

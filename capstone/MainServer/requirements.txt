@@ -1,0 +1,17 @@
+fastapi==0.111.0
+uvicorn==0.29.0
+
+requests==2.32.2
+python-dotenv==1.0.1
+redis==5.0.1
+
+pymongo==4.7.2
+docker
+motor
+celery==5.3.6
+playwright
+psutil
+
+
+
+

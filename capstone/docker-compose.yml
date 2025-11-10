@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  redis_state:
+    image: redis:7
+    container_name: redis_state
+    ports:
+      - "6379:6379"
+    networks:
+      - analysis_network
+
+  redis_queue:
+    image: redis:7
+    container_name: redis_queue
+    ports:
+      - "6380:6379"
+    networks:
+      - analysis_network
+
+  fastapi_server:
+    build:
+      context: .
+      dockerfile: MainServer/Dockerfile
+    container_name: fastapi_server
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis_state
+      - redis_queue
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PYTHONPATH=/app
+      - MONGODB_URI=mongodb://mongodb:27017
+      - MONGODB_DB_NAME=db  # ✅ 실제 DB명으로 설정 (기본값이 "db"라면 생략 가능)
+
+    networks:
+      - analysis_network
+    working_dir: /app
+    command: uvicorn MainServer.main:app --host 0.0.0.0 --port 8000
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: WorkServer/Dockerfile
+    container_name: celery_worker
+    depends_on:
+      - redis_state
+      - redis_queue
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PYTHONPATH=/app
+      - CELERY_BROKER_URL=redis://redis_queue:6379/0
+    networks:
+      - analysis_network
+    working_dir: /app
+    command: celery -A WorkServer.tasks worker --loglevel=info
+
+  container_manager:
+    build:
+      context: .
+      dockerfile: Container/Dockerfile
+    container_name: container_manager
+    depends_on:
+      - redis_state
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PYTHONPATH=/app
+    networks:
+      - analysis_network
+    working_dir: /app
+    command: ["python", "-m", "Container.container_pool_manager"]
+
+  playwright_worker:
+    build:
+      context: ./PlaywrightWorker
+      dockerfile: Dockerfile.playwright-worker
+    image: capstone-playwright-worker
+    networks:
+      - analysis_network
+
+networks:
+  analysis_network:
+    external: true
+    name: capstone_analysis_network
+
+
+
